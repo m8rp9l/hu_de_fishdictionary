@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fish Name Translator</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2196F3">
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #f4f6f8; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .card { background: white; width: 100%; max-width: 480px; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #1976D2; text-align: center; }
+        .mode-container { display: flex; gap: 8px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; padding: 12px; border: 2px solid #2196F3; background: white; color: #2196F3; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        .mode-btn.active { background: #2196F3; color: white; }
+        
+        .input-group { display: flex; gap: 8px; margin-bottom: 16px; }
+        input { flex: 1; padding: 14px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; outline: none; }
+        input:focus { border-color: #2196F3; }
+        
+        .translate-btn { padding: 14px 20px; background: #2196F3; color: white; border: none; font-weight: bold; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .translate-btn:active { background: #1976D2; }
+
+        .results { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 8px; padding: 16px; min-height: 80px; }
+        .field { margin-bottom: 8px; font-size: 15px; }
+        .field strong { color: #495057; }
+        .error { color: #d32f2f; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>🐟 Fish Translator</h2>
+    
+    <div class="mode-container">
+        <button id="btnHU" class="mode-btn active" onclick="setMode('HU')">HU → DE</button>
+        <button id="btnDE" class="mode-btn" onclick="setMode('DE')">DE → HU</button>
+    </div>
+
+    <!-- Input + Translate Button -->
+    <div class="input-group">
+        <input type="text" id="searchInput" placeholder="Type Hungarian fish name..." enterkeyhint="go">
+        <button class="translate-btn" onclick="translate()">Translate</button>
+    </div>
+
+    <div class="results" id="output">
+        <i>Type a fish name and tap Translate or Done...</i>
+    </div>
+</div>
+
+<script>
+    let mode = 'HU';
+    let data = { hu_to_lat: {}, lat_to_de: {} };
+    let latToHu = {};
+    let deToLat = {};
+
+    // Load fish_data.json on startup
+    fetch('fish_data.json')
+        .then(res => res.json())
+        .then(json => {
+            data = json;
+            for (let [hu, lat] of Object.entries(data.hu_to_lat)) {
+                latToHu[lat.toLowerCase()] = hu;
+            }
+            for (let [lat, deStr] of Object.entries(data.lat_to_de)) {
+                let synonyms = deStr.split(',');
+                for (let syn of synonyms) {
+                    let cleanSyn = syn.trim().toLowerCase();
+                    if (cleanSyn) deToLat[cleanSyn] = lat;
+                }
+            }
+        })
+        .catch(err => {
+            document.getElementById('output').innerHTML = '<span class="error">Failed to load fish_data.json</span>';
+        });
+
+    // Translate on pressing "Enter" or "Done" on mobile keyboards
+    document.getElementById('searchInput').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            translate();
+            this.blur(); // Hides mobile keyboard after clicking Done
+        }
+    });
+
+    function setMode(newMode) {
+        mode = newMode;
+        document.getElementById('btnHU').classList.toggle('active', mode === 'HU');
+        document.getElementById('btnDE').classList.toggle('active', mode === 'DE');
+        document.getElementById('searchInput').placeholder = 
+            mode === 'HU' ? "Type Hungarian fish name..." : "Type German fish name...";
+        
+        // Clear screen when switching mode
+        document.getElementById('output').innerHTML = '<i>Type a fish name and tap Translate or Done...</i>';
+    }
+
+    function translate() {
+        const query = document.getElementById('searchInput').value.trim().toLowerCase();
+        const output = document.getElementById('output');
+
+        if (!query) {
+            output.innerHTML = '<i>Type a fish name and tap Translate or Done...</i>';
+            return;
+        }
+
+        if (mode === 'HU') {
+            const lat = data.hu_to_lat[query];
+            if (lat) {
+                const de = data.lat_to_de[lat.toLowerCase()] || '<i>No German match found</i>';
+                output.innerHTML = `
+                    <div class="field"><strong>[HU]:</strong> ${query}</div>
+                    <div class="field"><strong>[LATIN]:</strong> <i>${lat}</i></div>
+                    <div class="field"><strong>[DE]:</strong> ${de}</div>
+                `;
+            } else {
+                output.innerHTML = `<span class="error">Hungarian name "${query}" not found.</span>`;
+            }
+        } else {
+            const lat = deToLat[query];
+            if (lat) {
+                const hu = latToHu[lat.toLowerCase()] || '<i>No Hungarian match found</i>';
+                output.innerHTML = `
+                    <div class="field"><strong>[DE]:</strong> ${query}</div>
+                    <div class="field"><strong>[LATIN]:</strong> <i>${lat}</i></div>
+                    <div class="field"><strong>[HU]:</strong> ${hu}</div>
+                `;
+            } else {
+                output.innerHTML = `<span class="error">German name "${query}" not found.</span>`;
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
